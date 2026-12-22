@@ -97,9 +97,8 @@ static const int spans[] = { 5, 10, 20, 50, 100, 200, 500, 1000,
 #define N_SPANS ((int)(sizeof spans / sizeof spans[0]))
 
 static lv_obj_t *screen, *scope;       /* the layout's screen; its scope, or 0 */
-/* the one-line frequency (EXPD) and its dim leading zeros, a label of their
- * own just left of it, as the large digits' (freq.c) */
-static lv_obj_t *freq_line, *freq_zeros, *freq_mark;   /* ... and its step mark */
+/* the one-line frequency (EXPD), right-aligned, no leading zeros (as stock's) */
+static lv_obj_t *freq_line, *freq_mark;                 /* ... and its step mark */
 static int demo;
 static int span_shown = -1;             /* the span the scope shows, kHz across */
 static int ready_shown = -1;            /* what the scope's note last said: */
@@ -1586,21 +1585,16 @@ static void get(int bind, struct ui_value *v)
         lv_snprintf(text, sizeof text, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
                     (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
         v->text = text;
-        if (freq_zeros) {               /* "0" / "00" before it, up to three MHz digits */
+        if (freq_mark) {
             const lv_font_t *f = lv_obj_get_style_text_font(freq_line, 0);
-            const char *z = hz >= 100000000 ? "" : hz >= 10000000 ? "0" : "00";
 
-            if (lv_strcmp(lv_label_get_text(freq_zeros), z))
-                lv_label_set_text(freq_zeros, z);
             /* the line's right end does not move (top_right in the layout),
              * even before its new text is laid out: from there back over
-             * the figures, then the zeros */
+             * the figures */
             int x = lv_obj_get_x(freq_line) + lv_obj_get_width(freq_line)
                     - lv_text_get_width(text, lv_strlen(text), f, 0);
             int at = step_digit(text, step_of(tuned_mode()));
 
-            lv_obj_set_pos(freq_zeros, x - lv_text_get_width(z, lv_strlen(z), f, 0),
-                           lv_obj_get_y(freq_line));
             /* the step mark over its digit, as on the large frequency */
             if (at < 0) {
                 lv_obj_add_flag(freq_mark, LV_OBJ_FLAG_HIDDEN);
@@ -1782,7 +1776,7 @@ static void setup_scope(void)
     lv_obj_t *f;
 
     ready_shown = -1;                   /* a new scope: its note again */
-    freq_line = freq_zeros = freq_mark = 0;    /* the old screen's are gone */
+    freq_line = freq_mark = 0;    /* the old screen's are gone */
     if ((f = ui_layout_find("filter_chip"))) {     /* a passband before the width */
         lv_obj_set_style_pad_left(f, 20, 0);
         lv_obj_add_event_cb(f, draw_filter_icon, LV_EVENT_DRAW_MAIN_END, 0);
@@ -1794,7 +1788,6 @@ static void setup_scope(void)
     }
     if ((f = ui_layout_find("freq_line"))) {   /* the scope enlarged: the same */
         freq_line = f;
-        freq_zeros = ui_text(lv_obj_get_parent(f), lv_obj_get_style_text_font(f, 0), 0x343E4E, "");
         freq_mark = ui_freq_mark_create(lv_obj_get_parent(f));
         lv_obj_add_flag(f, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_ext_click_area(f, 6);

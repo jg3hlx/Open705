@@ -5,10 +5,10 @@
  * being received shows:
  *
  *   OFF   not at all (the default): the screen as it was
- *   LINE  two lines right of the S-meter (or, the scope enlarged, one
- *         in the scope's header in place of its title):
- *           BD4ABC                  0:12
- *           Wang Wei  TG 46001
+ *   LINE  one row, as stock's D-STAR "RX:" line, right of the S-meter
+ *         (the scope enlarged: where the small frequency was, moved up
+ *         as stock's; call_ui.c):
+ *           RX: BD4ABC  Wang Wei  TG 46001  0:12
  *   CARD  a card over the top of the scope: the callsign large, the
  *         name and place from the ID database (ids.c), where the call
  *         goes, how long it has lasted, the slot, colour code or NAC
@@ -25,8 +25,9 @@
 
 enum { CALL_SHOW_OFF, CALL_SHOW_LINE, CALL_SHOW_CARD, CALL_SHOW_N };
 
-/* after the layout built @screen: the line in "call_side" and in the
- * header of "scope", the card over its top */
+/* after the layout built @screen: the line in "call_row" or, the scope
+ * enlarged, "call_row_x" (what makes room for it there: "tags" hidden,
+ * "freq_line" up), the card over the top of "scope" */
 void call_ui_attach(lv_obj_t *screen);
 
 /* often (radio_ui_update): the radio on @hz, in a digital voice mode
@@ -39,8 +40,7 @@ const char *call_ui_show_name(int show);        /* "OFF", "LINE", "CARD" */
 
 /* after call_ui_update(): in FreeDV (@on) the line shows the modem's
  * state whatever CALL says (but a card on show), in place of the caller:
- *   VA3BPF                       (the call sign its text channel brought)
- *   SYNC  SNR 6 dB
+ *   RX: VA3BPF  SYNC  SNR 6 dB   (the call sign its text channel brought)
  * while in sync and a few seconds after; SYNC green in sync, dim after;
  * the call sign: the last, for a minute */
 void call_ui_fdv(int on);
