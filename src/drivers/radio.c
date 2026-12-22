@@ -29,6 +29,7 @@
 #include "bt.h"
 #include "charger.h"
 #include "call_rx.h"
+#include "settings.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -715,6 +716,9 @@ static const struct {
     [RADIO_NXDN48] = DV_MODE(0x25),
     [RADIO_NXDN96] = DV_MODE(0x26),
 #undef DV_MODE
+    /* FreeDV: USB's words (FIL2, 300..2700 Hz), our mode code 0x27 */
+    [RADIO_FDV]  = { 4, 0x01, { 0x02, 0x07, 0x0C }, 0x11000000,
+                     { 0x2082986C }, 0x22272713, 0, 0x4201C222 },
 };
 
 /* the digital voice modes: with our DSP program (from the card), whose
@@ -724,13 +728,40 @@ static int dv_ready(int mode)
     return dsp_from_sd;
 }
 
+const char *radio_fdv_name(int m)
+{
+    static const char *const names[RADIO_FDV_MODES] = { "700D", "700E", "1600" };
+
+    return m >= 0 && m < RADIO_FDV_MODES ? names[m] : "?";
+}
+
+int radio_fdv_mode(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    return s.fdv_mode < RADIO_FDV_MODES ? s.fdv_mode : RADIO_FDV_700D;
+}
+
+/* modes/fdv.c opens that modem when it next runs */
+void radio_set_fdv_mode(int m)
+{
+    struct settings s;
+
+    if (m < 0 || m >= RADIO_FDV_MODES)
+        return;
+    settings_get(&s);
+    s.fdv_mode = (uint8_t)m;
+    settings_set(&s);
+}
+
 int radio_mode_ok(int mode, uint32_t hz)
 {
     if (mode < 0 || mode >= RADIO_MODES || !radio_can_tune(hz))
         return 0;
     if (mode == RADIO_CWR)
         return 0;                       /* its mode code is not known yet */
-    if (RADIO_MODE_DV(mode))
+    if (RADIO_MODE_DV(mode) || RADIO_MODE_FDV(mode))
         return dv_ready(mode);
     /* every mode anywhere the radio tunes (WFM too, which stock keeps to the
      * broadcast band): the dial keeps the mode across the bands */
@@ -785,6 +816,8 @@ static const struct filter_range ranges[RADIO_MODES] = {
     [RADIO_DV] = DV_RANGE, [RADIO_DMR] = DV_RANGE, [RADIO_YSF] = DV_RANGE, [RADIO_P25] = DV_RANGE,
     [RADIO_M17] = DV_RANGE, [RADIO_NXDN48] = DV_RANGE, [RADIO_NXDN96] = DV_RANGE,
 #undef DV_RANGE
+    /* FreeDV: 300..2700 Hz always (its FIL picks the FreeDV mode instead) */
+    [RADIO_FDV]  = { 2400, 2400, 0, 0, 0, 1500, 0x80, 0, { 2400 } },
 };
 
 /* as chosen; hz 0: not chosen yet, the default (stock's FIL2; FM FIL1) */
@@ -982,7 +1015,7 @@ int radio_func_ok(int func, int mode)
         return 0;                       /* none of the rest: the DSP's receiver does it all */
     switch (func) {
     case RADIO_FUNC_NB:     return mode != RADIO_FM && mode != RADIO_WFM;
-    case RADIO_FUNC_NR:     return mode != RADIO_WFM;
+    case RADIO_FUNC_NR:     return mode != RADIO_WFM && !RADIO_MODE_FDV(mode);  /* NR would smear the modem */
     case RADIO_FUNC_NOTCH:  return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_AM ||
                                    mode == RADIO_FM;
     case RADIO_FUNC_AGC:    return mode != RADIO_FM && mode != RADIO_WFM;
@@ -1061,6 +1094,8 @@ static void mode_words(int mode, int band)
         cmd(modes[mode].w42);
     if (RADIO_MODE_DV(mode))
         cmd(0x73020602);                /* the rates of the modes on the ARM (src/modes/modes.h LINK_WORD) */
+    if (RADIO_MODE_FDV(mode))
+        cmd(0x73060606);                /* FreeDV's: all 8 kHz (modes.h LINK_FDV_WORD) */
 }
 
 static volatile uint32_t sub_hz, sub_sent = 0xFFFFFFFF;

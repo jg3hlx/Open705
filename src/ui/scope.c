@@ -16,6 +16,8 @@
 
 #define W   480
 #define HH  UI_SCOPE_HEAD_H
+#define MID_X 46                        /* the header's middle (ui_scope_middle()) */
+#define MID_W 302
 #define MAXR UI_SCOPE_ROWS_MAX
 #define SH  (s->sh)                     /* the spectrum's rows now (0: not shown) */
 #define WH  (s->wh)                     /* the waterfall's */
@@ -47,6 +49,7 @@ static uint16_t wf_px[W * MAXR] __attribute__((aligned(4)));
 
 struct scope {
     lv_obj_t *spec, *wf, *frame, *note, *marker_wf, *spot[UI_SCOPE_SPOTS];
+    lv_obj_t *title, *middle;            /* "SPECTRUM SCOPE"; the room round it */
     lv_obj_t *mode, *grid, *edge[2], *axis[COLS - 1], *tick[COLS - 1];
     void (*mode_cb)(void);
     uint32_t centre, span, tuned;
@@ -409,8 +412,12 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     lv_obj_set_style_radius(l, 2, 0);
     lv_obj_set_style_pad_hor(l, 4, 0);
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 4, 0);
-    l = label(h, UI_FG, "SPECTRUM SCOPE");
-    lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
+    s->title = label(h, UI_FG, "SPECTRUM SCOPE");
+    lv_obj_align(s->title, LV_ALIGN_CENTER, 0, 0);
+    /* between PEAK and the CENTER / FIX chip (which starts near x 355 at
+     * its widest): room for others' text, in place of the title */
+    s->middle = ui_box(h, MID_X, 0, MID_W, HH);
+    lv_obj_remove_flag(s->middle, LV_OBJ_FLAG_CLICKABLE);
     s->mode = label(h, 0xDCEBFF, "CENTER");
     lv_obj_set_style_bg_opa(s->mode, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(s->mode, ui_c(0x1E508C), 0);
@@ -575,4 +582,23 @@ void ui_scope_clear(lv_obj_t *o, const char *note)
     lv_label_set_text(s->note, note ? note : "NO SCOPE DATA");
     lv_obj_remove_flag(s->note, LV_OBJ_FLAG_HIDDEN);
     place_spots(s);
+}
+
+lv_obj_t *ui_scope_middle(lv_obj_t *scope)
+{
+    struct scope *s = lv_obj_get_user_data(scope);
+
+    return s->middle;
+}
+
+void ui_scope_show_title(lv_obj_t *scope, bool on)
+{
+    struct scope *s = lv_obj_get_user_data(scope);
+
+    if (on == lv_obj_has_flag(s->title, LV_OBJ_FLAG_HIDDEN)) {
+        if (on)
+            lv_obj_remove_flag(s->title, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(s->title, LV_OBJ_FLAG_HIDDEN);
+    }
 }

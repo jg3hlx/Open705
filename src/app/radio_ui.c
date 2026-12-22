@@ -137,7 +137,7 @@ static const struct band_key {
 
 static const char *const mode_names[RADIO_MODES] = {
     "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
-    "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN",
+    "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN", "FreeDV",
 };
 
 int radio_ui_band_key(uint32_t hz)
@@ -494,6 +494,7 @@ static const uint8_t multi_places[RADIO_MODES][UI_MULTI_PLACES] = {
     [RADIO_M17]    = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
     [RADIO_NXDN48] = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
     [RADIO_NXDN96] = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
+    [RADIO_FDV]    = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
 };
 
 static struct ui_multi_item multi[UI_MULTI_PLACES];
@@ -646,6 +647,7 @@ static struct ui_mode_item modes[RADIO_MODES] = {
     /* page 2: the digital voice modes (our DSP program's) */
     { "DV", "D-STAR", false }, { "DMR", 0, false }, { "YSF", "C4FM", false }, { "P25", 0, false },
     { "M17", 0, false }, { "NXDN-N", "4800", false }, { "NXDN", "9600", false },
+    { "FreeDV", "700D", false },        /* its sub: the FreeDV mode now (open_mode_popup) */
 };
 /* "2.4k", "2.65k", "500": a filter's width */
 static const char *bw_text(int hz)
@@ -688,6 +690,7 @@ static void open_mode_popup(void)
 {
     for (int i = 0; i < RADIO_MODES; i++)
         modes[i].enabled = radio_mode_ok(i, tuned());
+    modes[RADIO_FDV].sub = radio_fdv_name(radio_fdv_mode());
     ui_mode_popup_open(modes, RADIO_MODES, tuned_mode(), where_text(), mode_chosen);
 }
 
@@ -755,13 +758,34 @@ static void filter_set(int hz, int pbt1, int pbt2, bool soft)
     ui_filter_popup_refresh(&v);
 }
 
-/* none while the radio is not receiving, and none in WFM */
+/* FreeDV's FIL: its three modes, as the TS popup's tiles */
+static void fdv_chosen(int i)
+{
+    radio_set_fdv_mode(i);
+    radio_ui_update();
+}
+
+static void open_fdv_popup(void)
+{
+    static const char *names[RADIO_FDV_MODES];
+
+    for (int i = 0; i < RADIO_FDV_MODES; i++)
+        names[i] = radio_fdv_name(i);
+    ui_ts_popup_open("FreeDV", names, RADIO_FDV_MODES, radio_fdv_mode(), where_text(), fdv_chosen);
+}
+
+/* none while the radio is not receiving, and none in WFM; FreeDV's
+ * picks its mode instead */
 static void open_filter_popup(void)
 {
     static const struct ui_filter_cbs cbs = { filter_set };
     struct ui_filter_view v;
     struct radio_filter f;
 
+    if (radio.rx && RADIO_MODE_FDV(radio.mode)) {
+        open_fdv_popup();
+        return;
+    }
     if (!radio.rx || !radio_func_ok(RADIO_FUNC_FILTER, radio.mode) || !radio_filter_get(radio.mode, &f))
         return;
     filter_view(&v);
@@ -1636,8 +1660,8 @@ static void get(int bind, struct ui_value *v)
             v->enabled = false;
             break;
         }
-        /* its width: "2.4k" (the chip draws a passband before it) */
-        v->text = bw_text(radio.filter);
+        /* its width: "2.4k" (the chip draws a passband before it); FreeDV its mode */
+        v->text = RADIO_MODE_FDV(radio.mode) ? radio_fdv_name(radio_fdv_mode()) : bw_text(radio.filter);
         break;
     case B_KEY_AGC: {
         static const char *const agc_names[3] = { "FAST", "MID", "SLOW" };
@@ -2178,8 +2202,9 @@ void radio_ui_update(void)
         ui_multi_popup_refresh();
     }
     menu_ui_update(RADIO_MODE_DV(radio.mode));
-    call_ui_update(rx_hz(), radio.rx && RADIO_MODE_DV(radio.mode),
+    call_ui_update(rx_hz(), radio.rx && (RADIO_MODE_DV(radio.mode) || RADIO_MODE_FDV(radio.mode)),
                    radio.rx && radio.smeter >= 0 ? radio_smeter_db(radio.smeter) : -128);
+    call_ui_fdv(radio.rx && RADIO_MODE_FDV(radio.mode));
 }
 
 void radio_ui_demo(int on)

@@ -79,6 +79,10 @@ struct settings {
     uint8_t key_bkin;                   /* 1: BK-IN (semi break-in) */
     uint8_t key_delay;                  /* BK-IN's delay, dots x 10: 20..130 */
     uint8_t batt_bars;                  /* the status bar's battery: 1 four bars, 0 the percentage */
+    /* FreeDV's mode (modes/fdv.h FDV_*), as FIL left it. Files before it
+     * may hold the struct's old padding here: radio.c takes only FDV_*
+     * values, else 700D */
+    uint8_t fdv_mode;
 };
 
 /* the remote task, once the card is open: the newer good file, or the
