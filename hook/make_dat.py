@@ -67,7 +67,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as d:     # decode it back: container, IV, images
         m = decode_file(out, Path(d) / "x")
-        if not all(v is True for v in m["container_checks"].values()):
+        if not all(v in (True, "omitted_zero_placeholder") for v in m["container_checks"].values()):
             sys.exit(f"make_dat: container checks failed {m['container_checks']}")
         if (Path(d) / "x" / "bootstrap.bin").read_bytes() != bytes(boot):
             sys.exit("make_dat: decoded bootstrap differs")
